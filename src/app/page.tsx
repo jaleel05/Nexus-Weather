@@ -1,68 +1,156 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useChat } from '@ai-sdk/react';
+import { DefaultChatTransport } from 'ai';
+import { useEffect, useState } from 'react';
+import { Send, Menu, Sun, Moon, CloudSun, MessageSquare, Bot } from 'lucide-react';
+import { WeatherToolCard } from '@/components/weather-tool-card';
+
+export default function Chat() {
+  const { messages, sendMessage, status } = useChat({
+    transport: new DefaultChatTransport({ api: '/api/chat' }),
+  });
+  const [input, setInput] = useState('');
+  const [times, setTimes] = useState<Record<string, string>>({});
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+
+  // Load theme and configure sidebar behavior on mount
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme') as 'light' | 'dark' | null;
+    const initialTheme = savedTheme || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    setTheme(initialTheme);
+    if (initialTheme === 'light') {
+      document.documentElement.classList.add('light');
+    } else {
+      document.documentElement.classList.remove('light');
+    }
+
+    const handleResize = () => {
+      if (window.innerWidth <= 768) {
+        setIsSidebarOpen(false);
+      } else {
+        setIsSidebarOpen(true);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+    if (newTheme === 'light') {
+      document.documentElement.classList.add('light');
+    } else {
+      document.documentElement.classList.remove('light');
+    }
+  };
+
+  // Timestamp per message, set once when it first appears
+  useEffect(() => {
+    setTimes((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const m of messages) {
+        if (!next[m.id]) {
+          next[m.id] = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [messages]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="app-shell">
+      {/* Sidebar Backdrop overlay when open on mobile */}
+      {isSidebarOpen && (
+        <div className="sidebar-overlay" onClick={() => setIsSidebarOpen(false)} />
+      )}
+
+      <aside className={`sidebar ${isSidebarOpen ? '' : 'sidebar--collapsed'}`}>
+        <div className="sidebar__brand">
+          <div className="sidebar__logo"><CloudSun size={28} /></div>
+          <div className="sidebar__title">Nexus<span>Weather</span></div>
+          <div className="sidebar__tagline">Your live weather assistant</div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        <nav className="sidebar__nav">
+          <div className="sidebar__nav-item sidebar__nav-item--active">
+            <MessageSquare size={16} /> Chat
+          </div>
+        </nav>
+      </aside>
+
+      <main className="main-panel">
+        <div className="topbar">
+          <button
+            className="icon-btn"
+            type="button"
+            aria-label="Menu"
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <Menu size={18} />
+          </button>
+          <button
+            className="icon-btn icon-btn--accent"
+            type="button"
+            aria-label="Theme"
+            onClick={toggleTheme}
           >
-            Documentation
-          </a>
+            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
         </div>
+
+        <div className="chat-scroll">
+          {messages.map((message) => (
+            <div key={message.id} className={`msg-row msg-${message.role}`}>
+              {message.role === 'assistant' && (
+                <div className="avatar"><Bot size={16} /></div>
+              )}
+              <div className="msg-col">
+                {message.parts.map((part, i) => {
+                  if (part.type === 'text') {
+                    return message.role === 'user' ? (
+                      <div key={i} className="msg-user-bubble">
+                        {part.text}
+                        <span className="msg-time">{times[message.id]}</span>
+                      </div>
+                    ) : (
+                      <div key={i} className="msg-text">{part.text}</div>
+                    );
+                  }
+                  if (part.type === 'tool-getWeather') {
+                    return <WeatherToolCard key={part.toolCallId} part={part as any} />;
+                  }
+                  return null;
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <form
+          className="chat-input-bar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (input.trim()) {
+              sendMessage({ text: input });
+              setInput('');
+            }
+          }}
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about the weather…"
+          />
+          <button type="submit" disabled={status === 'streaming' || status === 'submitted'}>
+            <Send size={16} />
+          </button>
+        </form>
       </main>
     </div>
   );
